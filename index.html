@@ -368,8 +368,19 @@
       }
 
       function toInt(val) {
-        const n = parseInt(val, 10);
+        const cleaned = String(val ?? '')
+          .replace(/\s+/g, '')
+          .replace(/−/g, '-');
+        const n = parseInt(cleaned, 10);
         return Number.isFinite(n) ? n : 0;
+      }
+
+      function toggleNumberSign(val) {
+        const raw = String(val ?? '').trim().replace(/−/g, '-');
+        if (!raw) return '-';
+        if (raw === '-') return '';
+        if (raw.startsWith('-')) return raw.slice(1);
+        return `-${raw}`;
       }
 
       let toastTimer = null;
@@ -619,9 +630,16 @@
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Pontos de Saída (+/−)
                 </label>
-                <input type="number" data-draft-idx="${i}" data-field="saida" value="${escapeHtml(d.saida)}"
-                  placeholder="Canastras, batida, 3 vermelhos"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                <div class="flex items-center gap-2">
+                  <button type="button" data-toggle-sign-idx="${i}" title="Alternar positivo/negativo"
+                    class="w-10 h-10 shrink-0 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-amber-500/30 text-amber-300 font-black text-base transition flex items-center justify-center">
+                    ±
+                  </button>
+                  <input type="text" inputmode="text" pattern="-?[0-9]*" autocomplete="off"
+                    data-draft-idx="${i}" data-field="saida" value="${escapeHtml(d.saida)}"
+                    placeholder="Canastras, batida, 3 vermelhos"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
@@ -673,6 +691,21 @@
             renderRoundInputs();
           });
         });
+
+        grid.querySelectorAll('button[data-toggle-sign-idx]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const idx = toInt(e.currentTarget.dataset.toggleSignIdx);
+            draftRound[idx].saida = toggleNumberSign(draftRound[idx].saida);
+            const inp = grid.querySelector(`input[data-draft-idx="${idx}"][data-field="saida"]`);
+            if (inp) inp.value = draftRound[idx].saida;
+            const sub = computeEntryTotal(draftRound[idx]);
+            const badge = document.getElementById(`subtotalBadge_${idx}`);
+            if (badge) {
+              badge.textContent = `${sub >= 0 ? '+' : ''}${formatPts(sub)}`;
+              badge.className = `text-sm font-black px-2.5 py-0.5 rounded-lg bg-slate-950 ${sub >= 0 ? 'text-emerald-300' : 'text-rose-400'}`;
+            }
+          });
+        });
       }
 
       function clearDraftRound() {
@@ -693,7 +726,7 @@
             saida: toInt(d.saida),
             mesa: toInt(d.mesa),
             mao: Math.abs(toInt(d.mao)),
-            bonus100: !!d.bonus100,
+            bonus100: Boolean(d.bonus100),
             total: computeEntryTotal(d),
           });
         }
@@ -702,55 +735,60 @@
           const idx = normalState.rounds.findIndex((r) => r.id === editingRoundId);
           if (idx >= 0) {
             normalState.rounds[idx].entries = entries;
-            showToast(`Rodada ${idx + 1} atualizada!`);
           }
+          showToast('Rodada atualizada!');
         } else {
           normalState.rounds.push({
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            createdAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            id: Date.now(),
             entries,
           });
-          showToast('Rodada salva com sucesso!');
+          showToast('Rodada salva!');
         }
 
-        saveNormalState();
         clearDraftRound();
+        saveNormalState();
         renderNormalAll();
       }
 
       function renderRoundsHistory() {
-        const list = document.getElementById('roundsHistoryList');
         const badge = document.getElementById('roundsCountBadge');
-        badge.textContent = `${normalState.rounds.length} ${normalState.rounds.length === 1 ? 'rodada' : 'rodadas'}`;
+        const list = document.getElementById('roundsHistoryList');
+        const count = normalState.rounds.length;
+        badge.textContent = `${count} ${count === 1 ? 'rodada' : 'rodadas'}`;
 
-        if (normalState.rounds.length === 0) {
-          list.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 text-center py-4">Nenhuma rodada registrada ainda.</p>`;
+        if (count === 0) {
+          list.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 text-center py-3">Nenhuma rodada registrada ainda.</p>`;
           return;
         }
 
         list.innerHTML = [...normalState.rounds].reverse().map((r, revIdx) => {
-          const roundNum = normalState.rounds.length - revIdx;
-          const cols = (r.entries || []).slice(0, normalState.teamCount).map((e, i) => `
-            <div class="bg-slate-950/70 rounded-xl p-2.5 border border-white/5">
-              <p class="text-[11px] font-bold text-slate-400 truncate">${escapeHtml(normalState.teamNames[i])}</p>
-              <p class="text-sm font-black ${e.total >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${e.total >= 0 ? '+' : ''}${formatPts(e.total)}</p>
-              <p class="text-[10px] text-slate-500 mt-0.5">
-                S:${formatPts(e.saida)} • M:+${formatPts(e.mesa)} • Mão:−${formatPts(e.mao)}${e.bonus100 ? ' • +100' : ''}
-              </p>
-            </div>
-          `).join('');
+          const roundNum = count - revIdx;
+          const itemsHtml = (r.entries || []).slice(0, normalState.teamCount).map((e, i) => {
+            const total = toInt(e.total);
+            return `
+              <div class="flex flex-col bg-slate-950/70 rounded-xl px-3 py-2 border border-white/5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-300 truncate">${escapeHtml(normalState.teamNames[i])}</span>
+                  <span class="text-sm font-black ${total >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${total >= 0 ? '+' : ''}${formatPts(total)}</span>
+                </div>
+                <span class="text-[10px] text-slate-500 mt-0.5">
+                  Saída: ${formatPts(e.saida)} • Mesa: +${formatPts(e.mesa)} • Mão: -${formatPts(e.mao)}${e.bonus100 ? ' • +100' : ''}
+                </span>
+              </div>
+            `;
+          }).join('');
 
           return `
-            <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-white/10 space-y-2.5">
+            <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold text-amber-300">Rodada ${roundNum} <span class="text-slate-500 font-medium">• ${escapeHtml(r.createdAt || '')}</span></span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Rodada ${roundNum}</span>
                 <div class="flex items-center gap-2">
-                  <button type="button" data-edit-round="${r.id}" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Editar</button>
-                  <button type="button" data-del-round="${r.id}" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 transition">Excluir</button>
+                  <button type="button" data-edit-round="${r.id}" class="text-xs font-bold text-amber-300 hover:text-amber-200 px-2 py-0.5 rounded-lg bg-slate-800">Editar</button>
+                  <button type="button" data-del-round="${r.id}" class="text-xs font-bold text-rose-400 hover:text-rose-300 px-2 py-0.5 rounded-lg bg-slate-800">Excluir</button>
                 </div>
               </div>
-              <div class="grid grid-cols-2 ${normalState.teamCount === 3 ? 'sm:grid-cols-3' : ''} gap-2">
-                ${cols}
+              <div class="grid grid-cols-1 ${normalState.teamCount === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2">
+                ${itemsHtml}
               </div>
             </div>
           `;
@@ -758,18 +796,15 @@
 
         list.querySelectorAll('button[data-edit-round]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const id = Number(btn.dataset.editRound);
-            const round = normalState.rounds.find((r) => r.id === id);
-            if (!round) return;
+            const id = toInt(btn.dataset.editRound);
+            const r = normalState.rounds.find((item) => item.id === id);
+            if (!r) return;
             editingRoundId = id;
             for (let i = 0; i < 3; i++) {
-              const e = round.entries[i] || { saida: 0, mesa: 0, mao: 0, bonus100: false };
-              draftRound[i] = {
-                saida: String(e.saida || ''),
-                mesa: String(e.mesa || ''),
-                mao: String(e.mao || ''),
-                bonus100: !!e.bonus100,
-              };
+              const e = r.entries[i];
+              draftRound[i] = e
+                ? { saida: String(e.saida ?? ''), mesa: String(e.mesa ?? ''), mao: String(e.mao ?? ''), bonus100: Boolean(e.bonus100) }
+                : { saida: '', mesa: '', mao: '', bonus100: false };
             }
             renderRoundInputs();
             document.getElementById('roundFormTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -778,9 +813,9 @@
 
         list.querySelectorAll('button[data-del-round]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const id = Number(btn.dataset.delRound);
-            openConfirm('Excluir rodada', 'Deseja realmente excluir esta rodada?', () => {
-              normalState.rounds = normalState.rounds.filter((r) => r.id !== id);
+            const id = toInt(btn.dataset.delRound);
+            openConfirm('Excluir rodada', 'Deseja remover esta rodada do placar?', () => {
+              normalState.rounds = normalState.rounds.filter((item) => item.id !== id);
               if (editingRoundId === id) clearDraftRound();
               saveNormalState();
               renderNormalAll();
@@ -1129,9 +1164,14 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-bold text-white truncate">♠ ${escapeHtml(pA)}</p>
                     </div>
-                    <input type="number" data-r="${rIdx}" data-t="${tIdx}" data-side="A" value="${escapeHtml(t.scoreA)}"
+                    <button type="button" data-champ-sign="${rIdx}-${tIdx}-A" title="Alternar positivo/negativo"
+                      class="w-9 h-9 shrink-0 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-amber-500/30 text-amber-300 font-black text-sm transition flex items-center justify-center">
+                      ±
+                    </button>
+                    <input type="text" inputmode="text" pattern="-?[0-9]*" autocomplete="off"
+                      data-r="${rIdx}" data-t="${tIdx}" data-side="A" value="${escapeHtml(t.scoreA)}"
                       placeholder="Pts"
-                      class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                      class="w-20 px-2 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
                   </div>
 
                   <div class="text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">VS</div>
@@ -1140,9 +1180,14 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-bold text-white truncate">♦ ${escapeHtml(pB)}</p>
                     </div>
-                    <input type="number" data-r="${rIdx}" data-t="${tIdx}" data-side="B" value="${escapeHtml(t.scoreB)}"
+                    <button type="button" data-champ-sign="${rIdx}-${tIdx}-B" title="Alternar positivo/negativo"
+                      class="w-9 h-9 shrink-0 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-amber-500/30 text-amber-300 font-black text-sm transition flex items-center justify-center">
+                      ±
+                    </button>
+                    <input type="text" inputmode="text" pattern="-?[0-9]*" autocomplete="off"
+                      data-r="${rIdx}" data-t="${tIdx}" data-side="B" value="${escapeHtml(t.scoreB)}"
                       placeholder="Pts"
-                      class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                      class="w-20 px-2 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
                   </div>
                 </div>
 
@@ -1177,6 +1222,27 @@
             if (!table) return;
             if (side === 'A') table.scoreA = e.target.value;
             else table.scoreB = e.target.value;
+            saveChampState();
+          });
+        });
+
+        // Listeners para botão ± nas mesas do campeonato
+        container.querySelectorAll('button[data-champ-sign]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [rStr, tStr, side] = btn.dataset.champSign.split('-');
+            const r = toInt(rStr);
+            const t = toInt(tStr);
+            const table = champState.rounds[r]?.tables[t];
+            if (!table) return;
+            if (side === 'A') {
+              table.scoreA = toggleNumberSign(table.scoreA);
+              const inp = container.querySelector(`input[data-r="${r}"][data-t="${t}"][data-side="A"]`);
+              if (inp) inp.value = table.scoreA;
+            } else {
+              table.scoreB = toggleNumberSign(table.scoreB);
+              const inp = container.querySelector(`input[data-r="${r}"][data-t="${t}"][data-side="B"]`);
+              if (inp) inp.value = table.scoreB;
+            }
             saveChampState();
           });
         });
