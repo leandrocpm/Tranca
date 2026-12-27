@@ -1,0 +1,1321 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marcador de Tranca</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Inter', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top center, rgba(16, 185, 129, 0.14), transparent 38%),
+        radial-gradient(circle at bottom right, rgba(245, 158, 11, 0.08), transparent 32%),
+        linear-gradient(160deg, #071915 0%, #0b1f1a 45%, #0f172a 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .felt-surface {
+      background: linear-gradient(145deg, rgba(6, 78, 59, 0.45), rgba(15, 23, 42, 0.85));
+      border: 1px solid rgba(16, 185, 129, 0.22);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.4;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.25s ease-out forwards;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+  </style>
+</head>
+<body class="pb-16">
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl text-sm font-semibold shadow-2xl border max-w-[92vw] text-center toast-enter"></div>
+
+  <!-- MODAL DE CONFIRMAÇÃO CUSTOMIZADO -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl p-6 max-w-sm w-full border border-white/15 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="text-lg font-extrabold text-white">Confirmar ação</h3>
+      <p id="confirmMessage" class="text-sm text-slate-300 leading-relaxed"></p>
+      <div class="flex gap-3 pt-2">
+        <button id="confirmCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+          Cancelar
+        </button>
+        <button id="confirmOkBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition shadow-lg">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER FIXO -->
+  <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-emerald-500/20 shadow-lg">
+    <div class="max-w-4xl mx-auto px-4 py-3 space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-950/60 shrink-0 border border-emerald-300/30">
+            <span class="text-xl leading-none">♠</span>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-black tracking-tight text-white truncate">Marcador de Tranca</h1>
+            <p id="headerSubtitle" class="text-xs text-emerald-300/90 truncate font-medium">Dia Normal • Meta 3.000 pts</p>
+          </div>
+        </div>
+        <button id="headerActionBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/30 text-rose-200 font-bold text-xs sm:text-sm transition shrink-0 shadow">
+          Novo Jogo
+        </button>
+      </div>
+
+      <!-- ABAS -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-900/90 p-1 rounded-2xl border border-white/10">
+        <button id="tabNormalBtn" type="button" class="py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5">
+          <span>🃏</span> Dia Normal
+        </button>
+        <button id="tabChampBtn" type="button" class="py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5">
+          <span>🏆</span> Campeonato
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
+    <!-- ========================================================= -->
+    <!-- ABA 1: DIA NORMAL                                         -->
+    <!-- ========================================================= -->
+    <section id="normalView" class="space-y-5">
+      <!-- CONFIGURAÇÃO RÁPIDA -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Duplas:</span>
+            <div class="inline-flex bg-slate-900 p-1 rounded-xl border border-white/10">
+              <button id="btnTeam2" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition">2 Duplas</button>
+              <button id="btnTeam3" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition">3 Duplas</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="targetScoreInput" class="text-xs font-bold uppercase tracking-wider text-slate-400">Meta:</label>
+            <input id="targetScoreInput" type="number" min="500" step="100" value="3000"
+              class="w-24 px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <!-- NOMES DAS DUPLAS -->
+        <div id="teamNamesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- PLACAR ATUAL -->
+      <div id="scoreboardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+      <!-- BANNER DE VITÓRIA -->
+      <div id="normalWinnerBanner" class="hidden rounded-3xl p-5 bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-amber-500/20 border border-amber-400/50 text-center space-y-3 shadow-xl">
+        <p class="text-xs uppercase tracking-widest font-extrabold text-amber-300">Partida Concluída</p>
+        <h2 id="normalWinnerText" class="text-xl sm:text-2xl font-black text-white"></h2>
+        <button id="finishAndSaveMatchBtn" type="button" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition shadow-lg">
+          Arquivar Partida e Começar Outra
+        </button>
+      </div>
+
+      <!-- LANÇAMENTO DA RODADA -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-4 border border-emerald-500/20">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="roundFormTitle" class="text-base font-extrabold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+            Nova Rodada
+          </h2>
+          <button id="cancelEditRoundBtn" type="button" class="hidden px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition">
+            Cancelar edição
+          </button>
+        </div>
+
+        <div id="roundInputsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+        <div class="flex flex-wrap gap-3 pt-1">
+          <button id="saveRoundBtn" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-black text-sm shadow-lg shadow-emerald-950/50 transition">
+            ✓ Salvar Rodada
+          </button>
+          <button id="clearRoundInputsBtn" type="button" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
+            Limpar
+          </button>
+        </div>
+      </div>
+
+      <!-- HISTÓRICO DE RODADAS -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-extrabold text-white">Histórico de Rodadas</h2>
+          <span id="roundsCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">0 rodadas</span>
+        </div>
+        <div id="roundsHistoryList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- HISTÓRICO DE PARTIDAS FINALIZADAS -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-extrabold text-white">Partidas Finalizadas</h2>
+          <button id="clearMatchHistoryBtn" type="button" class="text-xs font-semibold text-rose-300 hover:text-rose-200 transition">Limpar histórico</button>
+        </div>
+        <div id="matchHistoryList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ABA 2: CAMPEONATO                                         -->
+    <!-- ========================================================= -->
+    <section id="champView" class="hidden space-y-5">
+      <!-- CLASSIFICAÇÃO GERAL -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-4 border border-amber-400/25">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+              🏆 Classificação Geral
+            </h2>
+            <p id="champProgressSubtitle" class="text-xs text-slate-400 font-medium">0 mesas salvas</p>
+          </div>
+          <div class="w-32 sm:w-40 h-2.5 rounded-full bg-slate-800 overflow-hidden border border-white/5">
+            <div id="champProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div id="champRankingList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- JOGADORES & CONFIGURAÇÃO -->
+      <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-2">
+            👥 Jogadores & Configuração
+          </h2>
+          <span id="champPlayerCountBadge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            0 jogadores
+          </span>
+        </div>
+
+        <!-- ADICIONAR JOGADORES -->
+        <div class="flex gap-2">
+          <input id="champPlayerInput" type="text" placeholder="Digite um nome ou vários separados por vírgula"
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <button id="champAddPlayerBtn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition shrink-0 shadow">
+            + Adicionar
+          </button>
+        </div>
+
+        <!-- LISTA DE JOGADORES -->
+        <div id="champPlayersList" class="flex flex-wrap gap-2"></div>
+
+        <!-- CONFIGURAÇÕES DO SORTEIO -->
+        <div class="pt-3 border-t border-white/10 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label for="champRoundsInput" class="text-xs sm:text-sm font-bold text-slate-200">
+              Total de Rodadas desejado:
+            </label>
+            <input id="champRoundsInput" type="number" min="1" max="30" value="3"
+              class="w-24 px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input id="champAvoidRepeatCheckbox" type="checkbox" checked
+              class="w-4 h-4 rounded accent-amber-400 bg-slate-900 border-white/20" />
+            <span class="text-xs sm:text-sm font-semibold text-slate-200">Evitar repetir duplas neste campeonato</span>
+          </label>
+
+          <button id="champDrawBtn" type="button" class="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-500 hover:from-indigo-400 hover:to-purple-400 text-white font-black text-sm shadow-lg transition">
+            🎲 Sortear Jogos (Mesas)
+          </button>
+        </div>
+      </div>
+
+      <!-- AVISO DE AJUSTE DE RODADAS -->
+      <div id="champAdjustmentNote" class="hidden rounded-2xl px-4 py-3 bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs sm:text-sm font-medium"></div>
+
+      <!-- ÁREA DE JOGOS / MESAS -->
+      <div id="champRoundsHeader" class="hidden flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold text-white">Mesas Sorteadas</h2>
+        <button id="champSaveAllBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm transition shadow">
+          ✓ Salvar Todos os Preenchidos
+        </button>
+      </div>
+
+      <div id="champRoundsContainer" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================
+      // CHAVES DE ARMAZENAMENTO E ESTADO
+      // =========================================================
+      const STORAGE_KEYS = {
+        normal: 'marcador_tranca_normal_v3',
+        champ: 'marcador_tranca_champ_v3',
+        tab: 'marcador_tranca_tab_v3',
+      };
+
+      const TEAM_COLORS = [
+        { accent: 'emerald', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', border: 'border-emerald-500/30' },
+        { accent: 'amber', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30', border: 'border-amber-500/30' },
+        { accent: 'sky', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/30', border: 'border-sky-500/30' },
+      ];
+
+      let activeTab = 'normal';
+      let editingRoundId = null;
+      let confirmCallback = null;
+      let draftRound = [
+        { saida: '', mesa: '', mao: '', bonus100: false },
+        { saida: '', mesa: '', mao: '', bonus100: false },
+        { saida: '', mesa: '', mao: '', bonus100: false },
+      ];
+
+      const defaultNormalState = () => ({
+        teamCount: 2,
+        targetScore: 3000,
+        teamNames: ['Dupla 1', 'Dupla 2', 'Dupla 3'],
+        rounds: [],
+        matchHistory: [],
+      });
+
+      const defaultChampState = () => ({
+        players: [],
+        totalRounds: 3,
+        avoidRepeatPairs: true,
+        rounds: [],
+        adjustmentNote: '',
+      });
+
+      let normalState = loadJSON(STORAGE_KEYS.normal, defaultNormalState());
+      let champState = loadJSON(STORAGE_KEYS.champ, defaultChampState());
+
+      try {
+        const savedTab = localStorage.getItem(STORAGE_KEYS.tab);
+        if (savedTab === 'normal' || savedTab === 'champ') activeTab = savedTab;
+      } catch (_) {}
+
+      // Garante integridade básica
+      if (!Array.isArray(normalState.teamNames) || normalState.teamNames.length < 3) {
+        normalState.teamNames = ['Dupla 1', 'Dupla 2', 'Dupla 3'];
+      }
+      if (!Array.isArray(normalState.rounds)) normalState.rounds = [];
+      if (!Array.isArray(normalState.matchHistory)) normalState.matchHistory = [];
+      if (!Array.isArray(champState.players)) champState.players = [];
+      if (!Array.isArray(champState.rounds)) champState.rounds = [];
+
+      // =========================================================
+      // UTILITÁRIOS
+      // =========================================================
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? { ...fallback, ...parsed } : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function saveNormalState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.normal, JSON.stringify(normalState));
+        } catch (_) {}
+      }
+
+      function saveChampState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.champ, JSON.stringify(champState));
+        } catch (_) {}
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatPts(num) {
+        const n = Math.round(Number(num) || 0);
+        return n.toLocaleString('pt-BR');
+      }
+
+      function toInt(val) {
+        const n = parseInt(val, 10);
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, type = 'success') {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        const styles = {
+          success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',
+          warning: 'bg-amber-950/95 border-amber-400/50 text-amber-100',
+          error: 'bg-rose-950/95 border-rose-400/50 text-rose-100',
+        };
+        el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-2xl border max-w-[92vw] text-center toast-enter ${styles[type] || styles.success}`;
+        el.textContent = msg;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 3200);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onConfirm;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        confirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      }
+
+      function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function getPairKey(p1, p2) {
+        return [p1, p2].sort((a, b) => a.localeCompare(b, 'pt-BR')).join('|||');
+      }
+
+      // =========================================================
+      // NAVEGAÇÃO ENTRE ABAS
+      // =========================================================
+      function switchTab(tab) {
+        activeTab = tab === 'champ' ? 'champ' : 'normal';
+        try { localStorage.setItem(STORAGE_KEYS.tab, activeTab); } catch (_) {}
+
+        const normalView = document.getElementById('normalView');
+        const champView = document.getElementById('champView');
+        const tabNormalBtn = document.getElementById('tabNormalBtn');
+        const tabChampBtn = document.getElementById('tabChampBtn');
+        const headerActionBtn = document.getElementById('headerActionBtn');
+
+        if (activeTab === 'normal') {
+          normalView.classList.remove('hidden');
+          champView.classList.add('hidden');
+          tabNormalBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 bg-emerald-500 text-slate-950 shadow';
+          tabChampBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white';
+          headerActionBtn.textContent = 'Novo Jogo';
+        } else {
+          normalView.classList.add('hidden');
+          champView.classList.remove('hidden');
+          tabNormalBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 text-slate-300 hover:text-white';
+          tabChampBtn.className = 'py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5 bg-amber-400 text-slate-950 shadow';
+          headerActionBtn.textContent = 'Novo Campeonato';
+        }
+        updateHeaderSubtitle();
+      }
+
+      function updateHeaderSubtitle() {
+        const sub = document.getElementById('headerSubtitle');
+        if (!sub) return;
+        if (activeTab === 'normal') {
+          sub.textContent = `Dia Normal • Meta ${formatPts(normalState.targetScore)} pts`;
+        } else {
+          let totalTables = 0;
+          let savedTables = 0;
+          champState.rounds.forEach((r) => {
+            (r.tables || []).forEach((t) => {
+              totalTables += 1;
+              if (t.saved) savedTables += 1;
+            });
+          });
+          sub.textContent = totalTables > 0
+            ? `Campeonato • ${savedTables}/${totalTables} mesas salvas`
+            : `Campeonato • ${champState.players.length} jogadores`;
+        }
+      }
+
+      // =========================================================
+      // ABA 1: DIA NORMAL
+      // =========================================================
+      function getTeamTotals() {
+        const totals = [0, 0, 0];
+        normalState.rounds.forEach((r) => {
+          (r.entries || []).forEach((e, idx) => {
+            if (idx < 3) totals[idx] += toInt(e.total);
+          });
+        });
+        return totals;
+      }
+
+      function computeEntryTotal(entry) {
+        const saida = toInt(entry.saida);
+        const mesa = toInt(entry.mesa);
+        const mao = Math.abs(toInt(entry.mao));
+        const bonus = entry.bonus100 ? 100 : 0;
+        return saida + mesa - mao + bonus;
+      }
+
+      function renderNormalAll() {
+        renderNormalConfig();
+        renderScoreboard();
+        renderRoundInputs();
+        renderRoundsHistory();
+        renderMatchHistory();
+        updateHeaderSubtitle();
+      }
+
+      function renderNormalConfig() {
+        const btn2 = document.getElementById('btnTeam2');
+        const btn3 = document.getElementById('btnTeam3');
+        const isTwo = normalState.teamCount === 2;
+
+        btn2.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition ${isTwo ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'}`;
+        btn3.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition ${!isTwo ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'}`;
+
+        document.getElementById('targetScoreInput').value = normalState.targetScore;
+
+        const grid = document.getElementById('teamNamesGrid');
+        grid.className = `grid grid-cols-1 ${normalState.teamCount === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`;
+        grid.innerHTML = '';
+
+        for (let i = 0; i < normalState.teamCount; i++) {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex items-center gap-2 bg-slate-900/90 border border-white/10 rounded-xl px-3 py-2';
+          wrap.innerHTML = `
+            <span class="text-xs font-black px-2 py-0.5 rounded-md border ${TEAM_COLORS[i].badge}">${i + 1}</span>
+            <input type="text" data-team-name-idx="${i}" value="${escapeHtml(normalState.teamNames[i])}"
+              class="flex-1 min-w-0 bg-transparent text-sm font-bold text-white focus:outline-none"
+              placeholder="Nome da Dupla ${i + 1}" />
+          `;
+          grid.appendChild(wrap);
+        }
+
+        grid.querySelectorAll('input[data-team-name-idx]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const idx = toInt(e.target.dataset.teamNameIdx);
+            normalState.teamNames[idx] = e.target.value.trim() || `Dupla ${idx + 1}`;
+            saveNormalState();
+            renderScoreboard();
+            renderRoundsHistory();
+          });
+        });
+      }
+
+      function renderScoreboard() {
+        const totals = getTeamTotals();
+        const activeTotals = totals.slice(0, normalState.teamCount);
+        const maxScore = Math.max(...activeTotals);
+        const target = Math.max(100, toInt(normalState.targetScore) || 3000);
+
+        const grid = document.getElementById('scoreboardGrid');
+        grid.className = `grid grid-cols-1 ${normalState.teamCount === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3.5`;
+
+        let html = '';
+        for (let i = 0; i < normalState.teamCount; i++) {
+          const pts = totals[i];
+          const remaining = Math.max(0, target - pts);
+          const pct = Math.max(0, Math.min(100, Math.round((pts / target) * 100)));
+          const isLeader = maxScore > 0 && pts === maxScore;
+
+          html += `
+            <div class="felt-surface rounded-3xl p-4 sm:p-5 relative overflow-hidden ${isLeader ? 'ring-2 ring-amber-400/70' : ''}">
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <p class="text-sm font-extrabold text-white truncate">${escapeHtml(normalState.teamNames[i])}</p>
+                ${isLeader ? '<span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shrink-0">Líder</span>' : ''}
+              </div>
+              <p class="text-3xl sm:text-4xl font-black tracking-tight ${pts < 0 ? 'text-rose-400' : 'text-amber-300'}">${formatPts(pts)}</p>
+              <p class="text-xs text-slate-300 mt-1 font-medium">
+                ${remaining > 0 ? `Faltam <strong class="text-white">${formatPts(remaining)}</strong> pts para a meta` : '<strong class="text-emerald-300">Meta atingida! 🎉</strong>'}
+              </p>
+              <div class="w-full h-2 rounded-full bg-slate-950/70 mt-3 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }
+        grid.innerHTML = html;
+
+        // Banner de vitória
+        const banner = document.getElementById('normalWinnerBanner');
+        const winnerText = document.getElementById('normalWinnerText');
+        if (maxScore >= target) {
+          const winners = [];
+          for (let i = 0; i < normalState.teamCount; i++) {
+            if (totals[i] === maxScore) winners.push(normalState.teamNames[i]);
+          }
+          winnerText.textContent = winners.length === 1
+            ? `🏆 ${winners[0]} venceu com ${formatPts(maxScore)} pts!`
+            : `🏆 Empate: ${winners.join(' e ')} com ${formatPts(maxScore)} pts!`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function renderRoundInputs() {
+        const title = document.getElementById('roundFormTitle');
+        const cancelBtn = document.getElementById('cancelEditRoundBtn');
+        const saveBtn = document.getElementById('saveRoundBtn');
+
+        if (editingRoundId !== null) {
+          const idx = normalState.rounds.findIndex((r) => r.id === editingRoundId);
+          title.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Editando Rodada ${idx >= 0 ? idx + 1 : ''}`;
+          cancelBtn.classList.remove('hidden');
+          saveBtn.textContent = '✓ Atualizar Rodada';
+        } else {
+          title.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Nova Rodada`;
+          cancelBtn.classList.add('hidden');
+          saveBtn.textContent = '✓ Salvar Rodada';
+        }
+
+        const grid = document.getElementById('roundInputsGrid');
+        grid.className = `grid grid-cols-1 ${normalState.teamCount === 3 ? 'lg:grid-cols-3' : 'md:grid-cols-2'} gap-4`;
+        grid.innerHTML = '';
+
+        for (let i = 0; i < normalState.teamCount; i++) {
+          const d = draftRound[i];
+          const subtotal = computeEntryTotal(d);
+          const card = document.createElement('div');
+          card.className = `rounded-2xl bg-slate-900/90 border ${TEAM_COLORS[i].border} p-4 space-y-3`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <span class="text-sm font-extrabold text-white truncate">${escapeHtml(normalState.teamNames[i])}</span>
+              <span id="subtotalBadge_${i}" class="text-sm font-black px-2.5 py-0.5 rounded-lg bg-slate-950 ${subtotal >= 0 ? 'text-emerald-300' : 'text-rose-400'}">
+                ${subtotal >= 0 ? '+' : ''}${formatPts(subtotal)}
+              </span>
+            </div>
+
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Pontos de Saída (+/−)
+                </label>
+                <input type="number" data-draft-idx="${i}" data-field="saida" value="${escapeHtml(d.saida)}"
+                  placeholder="Canastras, batida, 3 vermelhos"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                    Cartas da Mesa (+)
+                  </label>
+                  <input type="number" data-draft-idx="${i}" data-field="mesa" value="${escapeHtml(d.mesa)}"
+                    placeholder="0"
+                    class="w-full px-3 py-2 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-emerald-300 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1">
+                    Cartas da Mão (−)
+                  </label>
+                  <input type="number" data-draft-idx="${i}" data-field="mao" value="${escapeHtml(d.mao)}"
+                    placeholder="0"
+                    class="w-full px-3 py-2 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-300 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-rose-400" />
+                </div>
+              </div>
+
+              <button type="button" data-bonus-idx="${i}"
+                class="w-full py-2 px-3 rounded-xl text-xs font-extrabold border transition flex items-center justify-center gap-1.5 ${d.bonus100 ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-slate-950 text-amber-300 border-amber-500/30 hover:bg-amber-500/10'}">
+                ${d.bonus100 ? '✓ +100 Corte / Morto Exato (Ativo)' : '+100 Corte / Morto Exato'}
+              </button>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+
+        grid.querySelectorAll('input[data-draft-idx]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const idx = toInt(e.target.dataset.draftIdx);
+            const field = e.target.dataset.field;
+            draftRound[idx][field] = e.target.value;
+            const sub = computeEntryTotal(draftRound[idx]);
+            const badge = document.getElementById(`subtotalBadge_${idx}`);
+            if (badge) {
+              badge.textContent = `${sub >= 0 ? '+' : ''}${formatPts(sub)}`;
+              badge.className = `text-sm font-black px-2.5 py-0.5 rounded-lg bg-slate-950 ${sub >= 0 ? 'text-emerald-300' : 'text-rose-400'}`;
+            }
+          });
+        });
+
+        grid.querySelectorAll('button[data-bonus-idx]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const idx = toInt(e.currentTarget.dataset.bonusIdx);
+            draftRound[idx].bonus100 = !draftRound[idx].bonus100;
+            renderRoundInputs();
+          });
+        });
+      }
+
+      function clearDraftRound() {
+        editingRoundId = null;
+        draftRound = [
+          { saida: '', mesa: '', mao: '', bonus100: false },
+          { saida: '', mesa: '', mao: '', bonus100: false },
+          { saida: '', mesa: '', mao: '', bonus100: false },
+        ];
+        renderRoundInputs();
+      }
+
+      function saveRound() {
+        const entries = [];
+        for (let i = 0; i < normalState.teamCount; i++) {
+          const d = draftRound[i];
+          entries.push({
+            saida: toInt(d.saida),
+            mesa: toInt(d.mesa),
+            mao: Math.abs(toInt(d.mao)),
+            bonus100: !!d.bonus100,
+            total: computeEntryTotal(d),
+          });
+        }
+
+        if (editingRoundId !== null) {
+          const idx = normalState.rounds.findIndex((r) => r.id === editingRoundId);
+          if (idx >= 0) {
+            normalState.rounds[idx].entries = entries;
+            showToast(`Rodada ${idx + 1} atualizada!`);
+          }
+        } else {
+          normalState.rounds.push({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            createdAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            entries,
+          });
+          showToast('Rodada salva com sucesso!');
+        }
+
+        saveNormalState();
+        clearDraftRound();
+        renderNormalAll();
+      }
+
+      function renderRoundsHistory() {
+        const list = document.getElementById('roundsHistoryList');
+        const badge = document.getElementById('roundsCountBadge');
+        badge.textContent = `${normalState.rounds.length} ${normalState.rounds.length === 1 ? 'rodada' : 'rodadas'}`;
+
+        if (normalState.rounds.length === 0) {
+          list.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 text-center py-4">Nenhuma rodada registrada ainda.</p>`;
+          return;
+        }
+
+        list.innerHTML = [...normalState.rounds].reverse().map((r, revIdx) => {
+          const roundNum = normalState.rounds.length - revIdx;
+          const cols = (r.entries || []).slice(0, normalState.teamCount).map((e, i) => `
+            <div class="bg-slate-950/70 rounded-xl p-2.5 border border-white/5">
+              <p class="text-[11px] font-bold text-slate-400 truncate">${escapeHtml(normalState.teamNames[i])}</p>
+              <p class="text-sm font-black ${e.total >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${e.total >= 0 ? '+' : ''}${formatPts(e.total)}</p>
+              <p class="text-[10px] text-slate-500 mt-0.5">
+                S:${formatPts(e.saida)} • M:+${formatPts(e.mesa)} • Mão:−${formatPts(e.mao)}${e.bonus100 ? ' • +100' : ''}
+              </p>
+            </div>
+          `).join('');
+
+          return `
+            <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-amber-300">Rodada ${roundNum} <span class="text-slate-500 font-medium">• ${escapeHtml(r.createdAt || '')}</span></span>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-edit-round="${r.id}" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Editar</button>
+                  <button type="button" data-del-round="${r.id}" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 transition">Excluir</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 ${normalState.teamCount === 3 ? 'sm:grid-cols-3' : ''} gap-2">
+                ${cols}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('button[data-edit-round]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.editRound);
+            const round = normalState.rounds.find((r) => r.id === id);
+            if (!round) return;
+            editingRoundId = id;
+            for (let i = 0; i < 3; i++) {
+              const e = round.entries[i] || { saida: 0, mesa: 0, mao: 0, bonus100: false };
+              draftRound[i] = {
+                saida: String(e.saida || ''),
+                mesa: String(e.mesa || ''),
+                mao: String(e.mao || ''),
+                bonus100: !!e.bonus100,
+              };
+            }
+            renderRoundInputs();
+            document.getElementById('roundFormTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        });
+
+        list.querySelectorAll('button[data-del-round]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.delRound);
+            openConfirm('Excluir rodada', 'Deseja realmente excluir esta rodada?', () => {
+              normalState.rounds = normalState.rounds.filter((r) => r.id !== id);
+              if (editingRoundId === id) clearDraftRound();
+              saveNormalState();
+              renderNormalAll();
+              showToast('Rodada excluída.', 'warning');
+            });
+          });
+        });
+      }
+
+      function archiveCurrentNormalMatch() {
+        if (normalState.rounds.length === 0) {
+          showToast('Salve pelo menos uma rodada antes de arquivar.', 'warning');
+          return;
+        }
+        const totals = getTeamTotals().slice(0, normalState.teamCount);
+        const maxScore = Math.max(...totals);
+        const summary = [];
+        for (let i = 0; i < normalState.teamCount; i++) {
+          summary.push({ name: normalState.teamNames[i], score: totals[i], isWinner: totals[i] === maxScore });
+        }
+
+        normalState.matchHistory.unshift({
+          id: Date.now(),
+          date: new Date().toLocaleDateString('pt-BR'),
+          roundsCount: normalState.rounds.length,
+          summary,
+        });
+        normalState.rounds = [];
+        clearDraftRound();
+        saveNormalState();
+        renderNormalAll();
+        showToast('Partida arquivada! Novo jogo iniciado.');
+      }
+
+      function renderMatchHistory() {
+        const list = document.getElementById('matchHistoryList');
+        if (normalState.matchHistory.length === 0) {
+          list.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 text-center py-3">Nenhuma partida arquivada ainda.</p>`;
+          return;
+        }
+
+        list.innerHTML = normalState.matchHistory.map((m) => `
+          <div class="bg-slate-900/70 rounded-2xl p-3 border border-white/5 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-slate-400 font-semibold">${escapeHtml(m.date)} • ${m.roundsCount} rodadas</div>
+            <div class="flex flex-wrap gap-2">
+              ${m.summary.map((s) => `
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${s.isWinner ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-slate-800 text-slate-300'}">
+                  ${s.isWinner ? '🏆 ' : ''}${escapeHtml(s.name)}: ${formatPts(s.score)}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // =========================================================
+      // ABA 2: CAMPEONATO
+      // =========================================================
+      function renderChampAll() {
+        document.getElementById('champRoundsInput').value = champState.totalRounds;
+        document.getElementById('champAvoidRepeatCheckbox').checked = champState.avoidRepeatPairs !== false;
+        renderChampPlayers();
+        renderChampRanking();
+        renderChampRounds();
+        updateHeaderSubtitle();
+      }
+
+      function addChampPlayersFromInput() {
+        const inp = document.getElementById('champPlayerInput');
+        const raw = inp.value.trim();
+        if (!raw) return;
+
+        const names = raw.split(',').map((s) => s.trim()).filter(Boolean);
+        let added = 0;
+        names.forEach((name) => {
+          const exists = champState.players.some((p) => p.toLowerCase() === name.toLowerCase());
+          if (!exists) {
+            champState.players.push(name);
+            added += 1;
+          }
+        });
+
+        inp.value = '';
+        if (added > 0) {
+          saveChampState();
+          renderChampAll();
+          showToast(added === 1 ? 'Jogador adicionado!' : `${added} jogadores adicionados!`);
+        } else {
+          showToast('Esses nomes já estão cadastrados.', 'warning');
+        }
+      }
+
+      function renderChampPlayers() {
+        document.getElementById('champPlayerCountBadge').textContent =
+          `${champState.players.length} ${champState.players.length === 1 ? 'jogador' : 'jogadores'}`;
+
+        const container = document.getElementById('champPlayersList');
+        if (champState.players.length === 0) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Cadastre pelo menos 4 jogadores para sortear as mesas.</p>`;
+          return;
+        }
+
+        container.innerHTML = champState.players.map((name, idx) => `
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 border border-white/15 text-xs font-bold text-white">
+            ${escapeHtml(name)}
+            <button type="button" data-remove-player="${idx}" class="text-rose-400 hover:text-rose-300 font-black text-sm leading-none ml-0.5">×</button>
+          </span>
+        `).join('');
+
+        container.querySelectorAll('button[data-remove-player]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = toInt(btn.dataset.removePlayer);
+            const removed = champState.players[idx];
+            champState.players.splice(idx, 1);
+            saveChampState();
+            renderChampAll();
+            showToast(`${removed} removido.`, 'warning');
+          });
+        });
+      }
+
+      function generateTournamentRounds() {
+        const players = [...champState.players];
+        const requestedRounds = Math.max(1, Math.min(30, toInt(document.getElementById('champRoundsInput').value) || 3));
+        const avoidRepeat = document.getElementById('champAvoidRepeatCheckbox').checked;
+        champState.avoidRepeatPairs = avoidRepeat;
+
+        if (players.length < 4) {
+          showToast('Cadastre pelo menos 4 jogadores para montar mesas (2×2).', 'error');
+          return;
+        }
+
+        // Todas as mesas são ESTRITAMENTE 2 duplas x 2 duplas (4 jogadores por mesa)
+        const tablesPerRound = Math.floor(players.length / 4);
+        const activePerRound = tablesPerRound * 4;
+
+        // Calcula o menor múltiplo de rodadas onde (rodadas * activePerRound) é perfeitamente divisível por players.length
+        const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
+        const step = players.length / gcd(players.length, activePerRound);
+        const finalRounds = Math.max(step, Math.ceil(requestedRounds / step) * step);
+        champState.totalRounds = finalRounds;
+
+        const pairCounts = {};
+        const playCount = {};
+        players.forEach((p) => { playCount[p] = 0; });
+
+        const rounds = [];
+
+        for (let r = 1; r <= finalRounds; r++) {
+          const tie = {};
+          players.forEach((p) => { tie[p] = Math.random(); });
+
+          // Prioriza quem tem menos partidas jogadas para equilibrar perfeitamente
+          const sorted = [...players].sort((a, b) => {
+            if (playCount[a] !== playCount[b]) return playCount[a] - playCount[b];
+            return tie[a] - tie[b];
+          });
+
+          const activePlayers = sorted.slice(0, activePerRound);
+          activePlayers.forEach((p) => { playCount[p] += 1; });
+
+          // Tenta múltiplas combinações para evitar repetir duplas neste campeonato
+          const maxAttempts = avoidRepeat ? 500 : 1;
+          let bestPairs = [];
+          let bestCost = Infinity;
+
+          for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const shuffled = shuffleArray(activePlayers);
+            const pairs = [];
+            let cost = 0;
+
+            for (let i = 0; i + 1 < shuffled.length; i += 2) {
+              const p1 = shuffled[i];
+              const p2 = shuffled[i + 1];
+              const key = getPairKey(p1, p2);
+              const count = pairCounts[key] || 0;
+              if (count > 0) cost += count * count * 10 + count;
+              pairs.push({ players: [p1, p2], key, isRepeat: count > 0 });
+            }
+
+            if (cost < bestCost) {
+              bestCost = cost;
+              bestPairs = pairs;
+              if (cost === 0) break;
+            }
+          }
+
+          bestPairs.forEach((pair) => {
+            pairCounts[pair.key] = (pairCounts[pair.key] || 0) + 1;
+          });
+
+          const shuffledPairs = shuffleArray(bestPairs);
+          const tables = [];
+          for (let i = 0; i + 1 < shuffledPairs.length; i += 2) {
+            tables.push({
+              tableNum: tables.length + 1,
+              pairA: shuffledPairs[i],
+              pairB: shuffledPairs[i + 1],
+              scoreA: '',
+              scoreB: '',
+              saved: false,
+            });
+          }
+
+          rounds.push({ roundNum: r, tables });
+        }
+
+        champState.rounds = rounds;
+        const gamesPerPlayer = playCount[players[0]] || 0;
+
+        if (finalRounds !== requestedRounds) {
+          champState.adjustmentNote = `ℹ️ Com ${players.length} jogadores, o total de rodadas foi ajustado automaticamente de ${requestedRounds} para ${finalRounds} rodadas para que todos joguem exatamente ${gamesPerPlayer}/${gamesPerPlayer} partidas.`;
+          showToast(`Ajustado para ${finalRounds} rodadas (${gamesPerPlayer} partidas iguais cada)!`, 'warning');
+        } else {
+          champState.adjustmentNote = `✓ Sorteio equilibrado: todos os ${players.length} jogadores farão exatamente ${gamesPerPlayer}/${gamesPerPlayer} partidas.`;
+          showToast(`${finalRounds} rodadas sorteadas com sucesso!`);
+        }
+
+        saveChampState();
+        renderChampAll();
+      }
+
+      function renderChampRanking() {
+        const list = document.getElementById('champRankingList');
+        const subtitle = document.getElementById('champProgressSubtitle');
+        const bar = document.getElementById('champProgressBar');
+
+        const stats = {};
+        champState.players.forEach((p) => {
+          stats[p] = { name: p, points: 0, wins: 0, played: 0, scheduled: 0 };
+        });
+
+        let totalTables = 0;
+        let savedTables = 0;
+
+        champState.rounds.forEach((r) => {
+          (r.tables || []).forEach((t) => {
+            totalTables += 1;
+            const playersA = t.pairA?.players || [];
+            const playersB = t.pairB?.players || [];
+
+            [...playersA, ...playersB].forEach((p) => {
+              if (!stats[p]) stats[p] = { name: p, points: 0, wins: 0, played: 0, scheduled: 0 };
+              stats[p].scheduled += 1;
+            });
+
+            if (t.saved) {
+              savedTables += 1;
+              const sA = toInt(t.scoreA);
+              const sB = toInt(t.scoreB);
+              playersA.forEach((p) => {
+                stats[p].points += sA;
+                stats[p].played += 1;
+                if (sA > sB) stats[p].wins += 1;
+              });
+              playersB.forEach((p) => {
+                stats[p].points += sB;
+                stats[p].played += 1;
+                if (sB > sA) stats[p].wins += 1;
+              });
+            }
+          });
+        });
+
+        const pct = totalTables > 0 ? Math.round((savedTables / totalTables) * 100) : 0;
+        subtitle.textContent = `${savedTables}/${totalTables} mesas salvas (${pct}%)`;
+        bar.style.width = `${pct}%`;
+
+        const ranking = Object.values(stats).sort((a, b) => {
+          if (b.points !== a.points) return b.points - a.points;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return a.name.localeCompare(b.name, 'pt-BR');
+        });
+
+        if (ranking.length === 0) {
+          list.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 text-center py-4">Adicione jogadores abaixo para iniciar o campeonato.</p>`;
+          return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        list.innerHTML = ranking.map((p, idx) => {
+          const isComplete = p.scheduled > 0 && p.played >= p.scheduled;
+          const badgeClass = isComplete
+            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
+            : 'bg-sky-500/20 text-sky-300 border-sky-500/35';
+
+          return `
+            <div class="flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl bg-slate-900/85 border ${idx === 0 && p.points > 0 ? 'border-amber-400/50' : 'border-white/10'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 text-center font-black ${idx < 3 ? 'text-xl' : 'text-sm text-slate-400'}">
+                  ${idx < 3 ? medals[idx] : `${idx + 1}º`}
+                </span>
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold text-white truncate">${escapeHtml(p.name)}</p>
+                  <div class="flex flex-wrap items-center gap-2 mt-1">
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
+                      ${p.played}/${p.scheduled} partidas
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-medium">${p.wins} ${p.wins === 1 ? 'vitória' : 'vitórias'}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-lg sm:text-xl font-black text-amber-300 leading-none">${formatPts(p.points)}</p>
+                <p class="text-[10px] font-bold uppercase text-slate-500 mt-1">PTS</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderChampRounds() {
+        const noteEl = document.getElementById('champAdjustmentNote');
+        const headerEl = document.getElementById('champRoundsHeader');
+        const container = document.getElementById('champRoundsContainer');
+
+        if (champState.adjustmentNote) {
+          noteEl.textContent = champState.adjustmentNote;
+          noteEl.classList.remove('hidden');
+        } else {
+          noteEl.classList.add('hidden');
+        }
+
+        if (champState.rounds.length === 0) {
+          headerEl.classList.add('hidden');
+          container.innerHTML = '';
+          return;
+        }
+
+        headerEl.classList.remove('hidden');
+
+        container.innerHTML = champState.rounds.map((round, rIdx) => {
+          const tablesHtml = (round.tables || []).map((t, tIdx) => {
+            const pA = (t.pairA?.players || []).join(' & ');
+            const pB = (t.pairB?.players || []).join(' & ');
+
+            return `
+              <div class="rounded-2xl bg-slate-900/90 border ${t.saved ? 'border-emerald-500/40' : 'border-white/10'} p-3.5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Mesa ${t.tableNum}</span>
+                  ${t.saved ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ Salva</span>' : ''}
+                </div>
+
+                <div class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-bold text-white truncate">♠ ${escapeHtml(pA)}</p>
+                    </div>
+                    <input type="number" data-r="${rIdx}" data-t="${tIdx}" data-side="A" value="${escapeHtml(t.scoreA)}"
+                      placeholder="Pts"
+                      class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+
+                  <div class="text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">VS</div>
+
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-bold text-white truncate">♦ ${escapeHtml(pB)}</p>
+                    </div>
+                    <input type="number" data-r="${rIdx}" data-t="${tIdx}" data-side="B" value="${escapeHtml(t.scoreB)}"
+                      placeholder="Pts"
+                      class="w-24 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-amber-300 font-extrabold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                </div>
+
+                <button type="button" data-save-table="${rIdx}-${tIdx}"
+                  class="w-full py-2 rounded-xl text-xs font-extrabold transition ${t.saved ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'}">
+                  ${t.saved ? '✓ Atualizar Mesa' : '✓ Salvar Mesa'}
+                </button>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-white/10">
+                <h3 class="text-sm sm:text-base font-extrabold text-white">Rodada ${round.roundNum}</h3>
+                <span class="text-xs font-semibold text-slate-400">${round.tables.length} ${round.tables.length === 1 ? 'mesa' : 'mesas'}</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${tablesHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Listeners para inputs de placar das mesas
+        container.querySelectorAll('input[data-r][data-t][data-side]').forEach((inp) => {
+          inp.addEventListener('input', (e) => {
+            const r = toInt(e.target.dataset.r);
+            const t = toInt(e.target.dataset.t);
+            const side = e.target.dataset.side;
+            const table = champState.rounds[r]?.tables[t];
+            if (!table) return;
+            if (side === 'A') table.scoreA = e.target.value;
+            else table.scoreB = e.target.value;
+            saveChampState();
+          });
+        });
+
+        // Listeners para salvar mesa individual
+        container.querySelectorAll('button[data-save-table]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [r, t] = btn.dataset.saveTable.split('-').map(toInt);
+            const table = champState.rounds[r]?.tables[t];
+            if (!table) return;
+            if (table.scoreA === '' || table.scoreB === '') {
+              showToast('Preencha a pontuação das duas duplas antes de salvar.', 'warning');
+              return;
+            }
+            table.saved = true;
+            saveChampState();
+            renderChampRanking();
+            renderChampRounds();
+            updateHeaderSubtitle();
+            showToast(`Rodada ${r + 1} • Mesa ${table.tableNum} salva!`);
+          });
+        });
+      }
+
+      function saveAllFilledTables() {
+        let count = 0;
+        champState.rounds.forEach((r) => {
+          (r.tables || []).forEach((t) => {
+            if (t.scoreA !== '' && t.scoreB !== '') {
+              t.saved = true;
+              count += 1;
+            }
+          });
+        });
+
+        if (count === 0) {
+          showToast('Preencha os pontos de pelo menos uma mesa.', 'warning');
+          return;
+        }
+
+        saveChampState();
+        renderChampRanking();
+        renderChampRounds();
+        updateHeaderSubtitle();
+        showToast(`${count} mesa(s) salva(s) com sucesso!`);
+      }
+
+      // =========================================================
+      // EVENTOS GLOBAIS E INICIALIZAÇÃO
+      // =========================================================
+      function bindEvents() {
+        document.getElementById('tabNormalBtn').addEventListener('click', () => switchTab('normal'));
+        document.getElementById('tabChampBtn').addEventListener('click', () => switchTab('champ'));
+
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmOkBtn').addEventListener('click', () => {
+          const cb = confirmCallback;
+          closeConfirm();
+          if (typeof cb === 'function') cb();
+        });
+
+        document.getElementById('headerActionBtn').addEventListener('click', () => {
+          if (activeTab === 'normal') {
+            openConfirm('Novo Jogo', 'Isso vai zerar as rodadas atuais do Dia Normal. Continuar?', () => {
+              normalState.rounds = [];
+              clearDraftRound();
+              saveNormalState();
+              renderNormalAll();
+              showToast('Novo jogo iniciado!');
+            });
+          } else {
+            openConfirm('Novo Campeonato', 'Isso vai zerar todas as partidas, pontos e histórico de duplas sorteadas, mantendo os nomes dos jogadores cadastrados. Continuar?', () => {
+              champState.rounds = [];
+              champState.adjustmentNote = '';
+              saveChampState();
+              renderChampAll();
+              showToast('Novo campeonato pronto para sortear!');
+            });
+          }
+        });
+
+        // Aba Normal
+        document.getElementById('btnTeam2').addEventListener('click', () => {
+          normalState.teamCount = 2;
+          saveNormalState();
+          renderNormalAll();
+        });
+        document.getElementById('btnTeam3').addEventListener('click', () => {
+          normalState.teamCount = 3;
+          saveNormalState();
+          renderNormalAll();
+        });
+        document.getElementById('targetScoreInput').addEventListener('input', (e) => {
+          normalState.targetScore = Math.max(100, toInt(e.target.value) || 3000);
+          saveNormalState();
+          renderScoreboard();
+          updateHeaderSubtitle();
+        });
+        document.getElementById('saveRoundBtn').addEventListener('click', saveRound);
+        document.getElementById('clearRoundInputsBtn').addEventListener('click', clearDraftRound);
+        document.getElementById('cancelEditRoundBtn').addEventListener('click', clearDraftRound);
+        document.getElementById('finishAndSaveMatchBtn').addEventListener('click', archiveCurrentNormalMatch);
+        document.getElementById('clearMatchHistoryBtn').addEventListener('click', () => {
+          if (normalState.matchHistory.length === 0) return;
+          openConfirm('Limpar histórico', 'Remover todas as partidas finalizadas?', () => {
+            normalState.matchHistory = [];
+            saveNormalState();
+            renderMatchHistory();
+            showToast('Histórico limpo.', 'warning');
+          });
+        });
+
+        // Aba Campeonato
+        document.getElementById('champAddPlayerBtn').addEventListener('click', addChampPlayersFromInput);
+        document.getElementById('champPlayerInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addChampPlayersFromInput();
+          }
+        });
+        document.getElementById('champRoundsInput').addEventListener('input', (e) => {
+          champState.totalRounds = Math.max(1, Math.min(30, toInt(e.target.value) || 3));
+          saveChampState();
+        });
+        document.getElementById('champAvoidRepeatCheckbox').addEventListener('change', (e) => {
+          champState.avoidRepeatPairs = e.target.checked;
+          saveChampState();
+        });
+        document.getElementById('champDrawBtn').addEventListener('click', generateTournamentRounds);
+        document.getElementById('champSaveAllBtn').addEventListener('click', saveAllFilledTables);
+      }
+
+      bindEvents();
+      renderNormalAll();
+      renderChampAll();
+      switchTab(activeTab);
+    })();
+  </script>
+</body>
+</html>
+```
